@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import aliased
 
+from app.config import settings
 from app.core.deps import CurrentUser, DbSession
 from app.models import (
     Customer,
@@ -280,6 +281,11 @@ def update_task(
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: uuid.UUID, db: DbSession, _: CurrentUser) -> None:
     task = get_task_or_404(db, task_id)
+    if settings.MATERIAL_RECEIPTS_ENABLED:
+        from app.models import TaskReceipt
+
+        if db.scalar(select(TaskReceipt.id).where(TaskReceipt.task_id == task_id).limit(1)):
+            raise HTTPException(409, "This job has receipt history and cannot be deleted")
     db.delete(task)
     db.commit()
 

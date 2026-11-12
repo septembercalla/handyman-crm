@@ -460,3 +460,7 @@ export const leadPhotosApi = {
     return `${API_URL}/leads/${leadId}/attachments/${photoId}/${download ? "download" : "view"}`;
   },
 };
+
+export function taskReceiptUrl(taskId: string, receiptId: string) {
+  return `${API_URL}/tasks/${encodeURIComponent(taskId)}/receipts/${encodeURIComponent(receiptId)}/content`;
+}

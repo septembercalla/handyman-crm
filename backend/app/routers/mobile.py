@@ -133,7 +133,8 @@ def capabilities():
     # Public, data-free version handshake; no database query needed.
     return {
         "version": 1,
-        "features": ["tasks", "assignment", "status", "technician_accounts", "materials", "costs"],
+        "features": ["tasks", "assignment", "status", "technician_accounts", "materials", "costs"]
+        + (["receipts"] if settings.MATERIAL_RECEIPTS_ENABLED else []),
     }
 
 
@@ -335,8 +336,7 @@ def record_costs(task_id: uuid.UUID, payload: CostsInput, principal: Principal, 
     # Keep a record in the existing office-only notes, without another table.
     stamp = datetime.now(UTC).isoformat()
     task.internal_notes = (
-        (task.internal_notes or "")
-        + f"\n[Mobile costs {stamp} by {user.id}; previous {previous}; "
+        (task.internal_notes or "") + f"\n[Mobile costs {stamp} by {user.id}; previous {previous}; "
         f"new labor={payload.labor_price}, materials={payload.materials_cost}, "
         f"payer={payload.materials_paid_by.value}] {payload.reason.strip()}"
     )

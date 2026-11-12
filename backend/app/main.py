@@ -18,6 +18,7 @@ from app.routers import (
     operations,
     payroll,
     schedule,
+    task_receipts,
     tasks,
     trips,
     users,
@@ -67,6 +68,7 @@ app.include_router(lead_attachments.router, prefix=API_PREFIX)
 app.include_router(operations.router, prefix=API_PREFIX)
 app.include_router(mobile.router, prefix=API_PREFIX)
 app.include_router(trips.router, prefix=API_PREFIX)
+app.include_router(task_receipts.router, prefix=API_PREFIX)
 
 
 @app.get("/health", tags=["meta"])

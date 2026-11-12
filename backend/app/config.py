@@ -6,6 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    MATERIAL_RECEIPTS_ENABLED: bool = False
+
     """Application settings, read from the environment / .env (SPEC §8)."""
 
     model_config = SettingsConfigDict(

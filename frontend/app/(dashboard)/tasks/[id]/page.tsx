@@ -20,6 +20,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { StatusActions } from "@/components/tasks/status-actions";
 import { StatusHistory } from "@/components/tasks/status-history";
 import { ReviewTracking } from "@/components/tasks/review-tracking";
+import { TaskReceipts } from "@/components/tasks/task-receipts";
 import { LeadLinks } from "@/components/leads/lead-links";
 import { businessTime, useOperations } from "@/lib/api/operations";
 import { MapView } from "@/components/map/map-view";
@@ -111,6 +112,7 @@ export default function TaskDetailPage({
         <div className="space-y-4">
           <LeadLinks taskId={id} />
           <ReviewTracking task={task} />
+          <TaskReceipts taskId={id} />
           <Card>
             <CardHeader>
               <CardTitle>{task.title}</CardTitle>

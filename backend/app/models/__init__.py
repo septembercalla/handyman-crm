@@ -18,6 +18,7 @@ from app.models.lead_attachment import LeadAttachment
 from app.models.mobile_session import MobileSession
 from app.models.task import Task, TaskStatusHistory
 from app.models.task_number import TaskNumberCounter
+from app.models.task_receipt import TaskReceipt
 from app.models.user import User
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "STATUS_TRANSITIONS",
     "TERMINAL_STATUSES",
     "Task",
+    "TaskReceipt",
     "TaskNumberCounter",
     "TaskCategory",
     "TaskPriority",
