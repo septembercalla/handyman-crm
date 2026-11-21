@@ -13,7 +13,9 @@ Implemented locally in the mobile app and shared CRM source.
 - The old JSON costs/materials endpoints remain compatible with existing installed clients. They do not gain mandatory receipt fields; the new flow uses the atomic multipart endpoint.
 - No new native dependency. Existing Expo Go image picker handles camera/library selection. Mock mode persists the same choice/history locally, and never claims to upload a private server file.
 
-## Production gate — not applied
+## Production status — applied 2026-11-21
+
+The user explicitly approved deployment and both additive migrations. Production revision is fc2933d4eb03, including this receipt migration; MATERIAL_RECEIPTS_ENABLED=true. See JOB_WORKFLOW.md for deployment verification and the remaining mobile TestFlight release. The following gate documents the original release procedure.
 
 Migration file: backend/alembic/versions/fb1822c3da02_task_receipts.py.
 It creates one task_receipts table and its index/constraints in the EXISTING CRM database. No data migration, change to existing financial columns, new database or enum alteration.
