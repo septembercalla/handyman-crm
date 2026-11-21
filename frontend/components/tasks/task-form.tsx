@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Field } from "@/components/common/field";
+import { PendingJobMedia, TaskMedia, uploadJobMedia } from "./task-media";
 import { CustomerCombobox } from "./customer-combobox";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +44,11 @@ import {
   TASK_PRIORITIES,
 } from "@/lib/constants";
 import { addMoney, formatMoney, timeWindow, todayISO } from "@/lib/format";
-import { dayWorkloadLabel, findTimeConflicts, getTimeRange } from "@/lib/scheduling";
+import {
+  dayWorkloadLabel,
+  findTimeConflicts,
+  getTimeRange,
+} from "@/lib/scheduling";
 import type {
   MaterialsPaidBy,
   TaskCategory,
@@ -110,7 +115,12 @@ const schema = z
     priority: z.enum(["low", "normal", "high", "urgent"]),
     description: z.string().optional(),
 
-    customer_id: z.string().min(1, "Select a customer"),
+    customer_id: z.string(),
+    customer_mode: z.enum(["new", "existing"]),
+    customer_name: z.string().trim(),
+    customer_phone: z.string().trim().max(64),
+    customer_email: z.string().trim().max(255),
+    save_customer: z.boolean(),
 
     street_address: z.string().trim().min(3, "Street address is required"),
     city: z.string().trim().min(1, "City is required"),
@@ -130,6 +140,18 @@ const schema = z
     internal_notes: z.string().optional(),
   })
   .superRefine((values, context) => {
+    if (values.customer_mode === "existing" && !values.customer_id)
+      context.addIssue({
+        code: "custom",
+        path: ["customer_id"],
+        message: "Select a saved customer",
+      });
+    if (values.customer_mode === "new" && !values.customer_name)
+      context.addIssue({
+        code: "custom",
+        path: ["customer_name"],
+        message: "Enter the customer name",
+      });
     if (
       values.time_window_start &&
       values.time_window_end &&
@@ -147,6 +169,7 @@ export type TaskFormValues = z.infer<typeof schema>;
 
 export function TaskForm({ task }: { task?: TaskWithRelations }) {
   const router = useRouter();
+  const [pendingMedia, setPendingMedia] = useState<File[]>([]);
   const create = useCreateTask();
   const update = useUpdateTask();
   const { data: currentUser } = useCurrentUser();
@@ -170,6 +193,11 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
       priority: "normal",
       description: "",
       customer_id: "",
+      customer_mode: task ? "existing" : "new",
+      customer_name: "",
+      customer_phone: "",
+      customer_email: "",
+      save_customer: false,
       street_address: "",
       city: "",
       state: "",
@@ -193,9 +221,16 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
       task_number: task.task_number,
       title: task.title,
       category: task.category,
-      priority: TASK_PRIORITIES.includes(task.priority) ? task.priority : "normal",
+      priority: TASK_PRIORITIES.includes(task.priority)
+        ? task.priority
+        : "normal",
       description: task.description,
       customer_id: task.customer_id,
+      customer_mode: "existing",
+      customer_name: task.customer?.full_name ?? "",
+      customer_phone: task.customer?.phone ?? "",
+      customer_email: task.customer?.email ?? "",
+      save_customer: false,
       street_address: task.street_address,
       city: task.city,
       state: task.state,
@@ -217,7 +252,8 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
 
   const values = watch();
   const assignmentHandymen =
-    task?.handyman && !handymen.some((handyman) => handyman.id === task.handyman?.id)
+    task?.handyman &&
+    !handymen.some((handyman) => handyman.id === task.handyman?.id)
       ? [...handymen, task.handyman]
       : handymen;
   const { data: dayTasksData } = useTasks(
@@ -237,9 +273,15 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
   const candidateRange = getTimeRange(
     values.time_window_start,
     values.time_window_end,
-    values.estimated_duration_min ? Number(values.estimated_duration_min) : null,
+    values.estimated_duration_min
+      ? Number(values.estimated_duration_min)
+      : null,
   );
-  const conflicts = findTimeConflicts(selectedHandymanTasks, candidateRange, task?.id);
+  const conflicts = findTimeConflicts(
+    selectedHandymanTasks,
+    candidateRange,
+    task?.id,
+  );
 
   async function submit(values: TaskFormValues, keepEditing: boolean) {
     const formPayout = values.handyman_payout_percent
@@ -251,7 +293,8 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
     const historicalFinancialsChanged =
       task?.status === "done" &&
       (addMoney(values.labor_price, "0") !== addMoney(task.labor_price, "0") ||
-        addMoney(values.materials_cost, "0") !== addMoney(task.materials_cost, "0") ||
+        addMoney(values.materials_cost, "0") !==
+          addMoney(task.materials_cost, "0") ||
         values.materials_paid_by !== task.materials_paid_by ||
         (isAdmin && formPayout !== savedPayout));
     if (
@@ -269,7 +312,20 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
       category: values.category,
       priority: values.priority,
       description: values.description ?? "",
-      customer_id: values.customer_id,
+      ...(values.customer_mode === "new" && !task
+        ? {
+            customer: {
+              full_name: values.customer_name,
+              phone: values.customer_phone,
+              email: values.customer_email,
+              street_address: values.street_address,
+              city: values.city,
+              state: values.state ?? "",
+              zip: values.zip ?? "",
+            },
+            save_customer: values.save_customer,
+          }
+        : { customer_id: values.customer_id }),
       street_address: values.street_address,
       city: values.city,
       state: values.state ?? "",
@@ -300,13 +356,31 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
 
     try {
       if (task) {
-        await update.mutateAsync({ id: task.id, payload });
+        await update.mutateAsync({
+          id: task.id,
+          payload: { ...payload, customer_id: values.customer_id },
+        });
         toast.success("Task saved");
         if (!keepEditing) router.push(`/tasks/${task.id}`);
       } else {
         const created = await create.mutateAsync(payload);
-        toast.success(`Task ${created.task_number} created`);
-        router.push(keepEditing ? `/tasks/${created.id}/edit` : `/tasks/${created.id}`);
+        const failed: string[] = [];
+        for (const file of pendingMedia) {
+          try {
+            await uploadJobMedia(created.id, file);
+          } catch {
+            failed.push(file.name);
+          }
+        }
+        setPendingMedia([]);
+        if (failed.length)
+          toast.error(
+            `Job saved. Upload failed for: ${failed.join(", ")}. Attach these files again on the job page.`,
+          );
+        else toast.success(`Task ${created.task_number} created`);
+        router.push(
+          keepEditing ? `/tasks/${created.id}/edit` : `/tasks/${created.id}`,
+        );
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save the task");
@@ -314,7 +388,8 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
   }
 
   function showValidationError(formErrors: FieldErrors<TaskFormValues>) {
-    const fieldName = Object.keys(formErrors)[0] as keyof TaskFormValues | undefined;
+    const fieldName = Object.keys(formErrors)[0] as
+      keyof TaskFormValues | undefined;
     if (!fieldName) {
       toast.error("Cannot save: check the required fields");
       return;
@@ -433,7 +508,11 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Description" htmlFor="description" className="md:col-span-4">
+            <Field
+              label="Description"
+              htmlFor="description"
+              className="md:col-span-4"
+            >
               <Textarea
                 id="description"
                 placeholder="Details as described by the customer"
@@ -461,38 +540,107 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
           </CardBody>
         </Card>
 
+        {task ? (
+          <TaskMedia taskId={task.id} />
+        ) : (
+          <PendingJobMedia files={pendingMedia} onChange={setPendingMedia} />
+        )}
         <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <Card>
             <CardHeader>
-              <CardTitle icon={<UserRound />}>Customer &amp; Location</CardTitle>
+              <CardTitle icon={<UserRound />}>
+                Customer &amp; Location
+              </CardTitle>
             </CardHeader>
             <CardBody className="space-y-4">
-              <Field
-                label="Customer"
-                required
-                error={errors.customer_id?.message}
-                hint="Site address is filled in from the customer record"
-              >
-                <CustomerCombobox
-                  value={values.customer_id || null}
-                  onChange={(c) => {
-                    setValue("customer_id", c?.id ?? "", {
-                      shouldValidate: true,
-                    });
-                    if (c) {
-                      setValue("street_address", c.street_address);
-                      setValue("city", c.city);
-                      setValue("state", c.state);
-                      setValue("zip", c.zip);
+              {!task && (
+                <div className="flex items-center gap-3 text-sm">
+                  <Button
+                    type="button"
+                    variant={
+                      values.customer_mode === "new" ? "outline" : "ghost"
                     }
-                  }}
-                />
-              </Field>
+                    onClick={() => setValue("customer_mode", "new")}
+                  >
+                    New customer
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={
+                      values.customer_mode === "existing" ? "outline" : "ghost"
+                    }
+                    onClick={() => setValue("customer_mode", "existing")}
+                  >
+                    Use saved customer
+                  </Button>
+                </div>
+              )}
+              {values.customer_mode === "new" && !task ? (
+                <>
+                  <Field
+                    label="Customer name"
+                    required
+                    error={errors.customer_name?.message}
+                  >
+                    <Input autoComplete="name" {...register("customer_name")} />
+                  </Field>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Phone">
+                      <Input
+                        type="tel"
+                        autoComplete="tel"
+                        {...register("customer_phone")}
+                      />
+                    </Field>
+                    <Field label="Email">
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        {...register("customer_email")}
+                      />
+                    </Field>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-ink-muted">
+                    <input type="checkbox" {...register("save_customer")} />
+                    Save to customer list for future jobs
+                  </label>
+                  <p className="text-xs text-ink-muted">
+                    Contact details stay with this job. They appear in Customers
+                    only when you choose to save them.
+                  </p>
+                </>
+              ) : (
+                <>
+                  {" "}
+                  <Field
+                    label="Customer"
+                    required
+                    error={errors.customer_id?.message}
+                    hint="Choose a saved customer; the service address remains editable"
+                  >
+                    <CustomerCombobox
+                      allowCreate={false}
+                      selectedCustomer={task?.customer ?? undefined}
+                      value={values.customer_id || null}
+                      onChange={(c) => {
+                        setValue("customer_id", c?.id ?? "", {
+                          shouldValidate: true,
+                        });
+                        if (c) {
+                          setValue("street_address", c.street_address);
+                          setValue("city", c.city);
+                          setValue("state", c.state);
+                          setValue("zip", c.zip);
+                        }
+                      }}
+                    />
+                  </Field>
+                </>
+              )}
 
               <div className="space-y-3 rounded-[4px] border border-line bg-subtle/30 p-3">
                 <p className="text-[11px] leading-4 text-ink-muted">
-                  Job address is copied from the customer record. Edit it here when
-                  this job is at a different location.
+                  Service address for this job.
                 </p>
                 <Field
                   label="Street address"
@@ -531,7 +679,9 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
 
           <Card>
             <CardHeader>
-              <CardTitle icon={<CalendarClock />}>Schedule &amp; Assignment</CardTitle>
+              <CardTitle icon={<CalendarClock />}>
+                Schedule &amp; Assignment
+              </CardTitle>
             </CardHeader>
             <CardBody className="space-y-4">
               <Field label="Date">
@@ -625,19 +775,23 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                 </Select>
               </Field>
 
-              {values.handyman_id && values.handyman_id !== UNASSIGNED && (
-                conflicts.length > 0 ? (
+              {values.handyman_id &&
+                values.handyman_id !== UNASSIGNED &&
+                (conflicts.length > 0 ? (
                   <div className="flex gap-2 rounded-[4px] border border-[#f0c36d] bg-[#fff8e8] p-3 text-[12px] text-[#7a4b00]">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
                     <div>
                       <p className="font-semibold">Time conflict</p>
                       <p className="mt-0.5">
-                        This handyman already has {conflicts.map((conflict) => (
+                        This handyman already has{" "}
+                        {conflicts.map((conflict) => (
                           <span key={conflict.id} className="font-medium">
-                            {conflict.task_number} ({timeWindow(
+                            {conflict.task_number} (
+                            {timeWindow(
                               conflict.time_window_start,
                               conflict.time_window_end,
-                            )}){" "}
+                            )}
+                            ){" "}
                           </span>
                         ))}
                         during this slot. You can still save the assignment.
@@ -653,8 +807,7 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                   <p className="text-[12px] text-ink-muted">
                     Choose a date to see this handyman&apos;s workload.
                   </p>
-                )
-              )}
+                ))}
             </CardBody>
           </Card>
         </div>
@@ -727,7 +880,9 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                 Customer total
               </p>
               <p className="mt-1 text-[18px] font-semibold tnum text-ink">
-                {formatMoney(addMoney(values.labor_price, values.materials_cost))}
+                {formatMoney(
+                  addMoney(values.labor_price, values.materials_cost),
+                )}
               </p>
             </div>
 
@@ -744,7 +899,9 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                     id="handyman_payout_percent"
                     inputMode="decimal"
                     className="pr-7 tnum"
-                    readOnly={!values.handyman_id || values.handyman_id === UNASSIGNED}
+                    readOnly={
+                      !values.handyman_id || values.handyman_id === UNASSIGNED
+                    }
                     aria-disabled={
                       !values.handyman_id || values.handyman_id === UNASSIGNED
                     }

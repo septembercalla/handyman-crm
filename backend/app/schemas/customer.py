@@ -31,6 +31,7 @@ class CustomerUpdate(BaseModel):
 
 
 class CustomerOut(CustomerBase):
+    is_saved: bool = True
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID

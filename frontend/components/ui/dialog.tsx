@@ -17,17 +17,17 @@ const DialogContent = React.forwardRef<
   }
 >(({ className, children, title, description, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#1b2733]/35 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#1b2733]/35 " />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[6px] border border-line bg-surface shadow-[0_12px_40px_rgba(27,39,51,0.18)]",
-        "data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain -translate-x-1/2 -translate-y-1/2 rounded-[6px] border border-line bg-surface shadow-[0_12px_40px_rgba(27,39,51,0.18)]",
+
         className,
       )}
       {...props}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-line px-4 py-3">
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-surface px-4 py-3">
         <div>
           <DialogPrimitive.Title className="text-[15px] font-semibold text-ink">
             {title}

@@ -58,6 +58,7 @@ export interface HandymanDocument {
 }
 
 export interface Customer {
+  is_saved?: boolean;
   id: string;
   full_name: string;
   phone: string;

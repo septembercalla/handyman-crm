@@ -3,9 +3,10 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select
 
-from app.core.deps import CurrentUser, DbSession
+from app.core.deps import AdminUser, CurrentUser, DbSession
 from app.models import Handyman, HandymanDocument, HandymanStatus, Task, User, UserRole
 from app.schemas import HandymanCreate, HandymanOut, HandymanUpdate, TaskOut
 from app.services.geocoding import geocode
@@ -168,3 +169,31 @@ def handyman_tasks(
     else:
         stmt = stmt.order_by(Task.scheduled_date.desc().nulls_last(), Task.task_number)
     return list(db.execute(stmt).unique().scalars().all())
+
+
+class TechnicianAccountInput(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=72)
+
+
+@router.get("/{handyman_id}/account")
+def technician_account(handyman_id: uuid.UUID, db: DbSession, _: AdminUser):
+    _get_or_404(db, handyman_id)
+    account = db.scalar(
+        select(User).where(User.handyman_id == handyman_id, User.role == UserRole.technician)
+    )
+    return {
+        "has_account": account is not None,
+        "email": account.email if account else None,
+        "is_active": account.is_active if account else None,
+    }
+
+
+@router.post("/{handyman_id}/account", status_code=201)
+def create_technician_account(
+    handyman_id: uuid.UUID, payload: TechnicianAccountInput, db: DbSession, _: AdminUser
+):
+    from app.services.technicians import provision_technician
+
+    account = provision_technician(db, handyman_id, str(payload.email), payload.password)
+    return {"has_account": True, "email": account.email, "is_active": account.is_active}

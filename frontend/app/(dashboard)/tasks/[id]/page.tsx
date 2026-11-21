@@ -20,6 +20,8 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { StatusActions } from "@/components/tasks/status-actions";
 import { StatusHistory } from "@/components/tasks/status-history";
 import { ReviewTracking } from "@/components/tasks/review-tracking";
+import { TaskMedia } from "@/components/tasks/task-media";
+import { SaveCustomer } from "@/components/tasks/save-customer";
 import { TaskReceipts } from "@/components/tasks/task-receipts";
 import { LeadLinks } from "@/components/leads/lead-links";
 import { businessTime, useOperations } from "@/lib/api/operations";
@@ -97,7 +99,9 @@ export default function TaskDetailPage({
                   toast.success("Task deleted");
                 } catch (e) {
                   toast.error(
-                    e instanceof Error ? e.message : "Could not delete the task",
+                    e instanceof Error
+                      ? e.message
+                      : "Could not delete the task",
                   );
                 }
               }}
@@ -112,6 +116,8 @@ export default function TaskDetailPage({
         <div className="space-y-4">
           <LeadLinks taskId={id} />
           <ReviewTracking task={task} />
+          <SaveCustomer customer={task.customer} />
+          <TaskMedia taskId={id} />
           <TaskReceipts taskId={id} />
           <Card>
             <CardHeader>
@@ -122,7 +128,9 @@ export default function TaskDetailPage({
             </CardHeader>
             <CardBody className="space-y-4">
               {task.description && (
-                <p className="text-[13px] leading-5 text-ink">{task.description}</p>
+                <p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">
+                  {task.description}
+                </p>
               )}
               <div className="grid gap-4 sm:grid-cols-3">
                 <Detail label="Scheduled">
@@ -144,7 +152,9 @@ export default function TaskDetailPage({
                   <Detail label="Started">{dateTime(task.started_at)}</Detail>
                 )}
                 {task.completed_at && (
-                  <Detail label="Completed">{dateTime(task.completed_at)}</Detail>
+                  <Detail label="Completed">
+                    {dateTime(task.completed_at)}
+                  </Detail>
                 )}
               </div>
               {task.internal_notes && (
@@ -237,7 +247,9 @@ export default function TaskDetailPage({
                   <span className="tnum">{formatMoney(task.labor_price)}</span>
                 </Detail>
                 <Detail label="Materials cost">
-                  <span className="tnum">{formatMoney(task.materials_cost)}</span>
+                  <span className="tnum">
+                    {formatMoney(task.materials_cost)}
+                  </span>
                 </Detail>
                 <Detail label="Materials paid by">
                   <span className="capitalize">{task.materials_paid_by}</span>
@@ -253,7 +265,9 @@ export default function TaskDetailPage({
                 <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
                   <Detail label="Payout rate">
                     {task.handyman_payout_percent === null ? (
-                      <span className="font-medium text-[#a15c00]">Payout not set</span>
+                      <span className="font-medium text-[#a15c00]">
+                        Payout not set
+                      </span>
                     ) : (
                       <span className="tnum">
                         {formatPercent(task.handyman_payout_percent)}

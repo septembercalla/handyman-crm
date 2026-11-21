@@ -28,14 +28,18 @@ import type { Customer } from "@/lib/types";
 export function CustomerCombobox({
   value,
   onChange,
+  allowCreate = true,
+  selectedCustomer,
 }: {
   value: string | null;
+  allowCreate?: boolean;
+  selectedCustomer?: Customer;
   onChange: (customer: Customer | null) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const { data: customers = [] } = useCustomers();
-  const selected = customers.find((c) => c.id === value) ?? null;
+  const selected = customers.find((c) => c.id === value) ?? (selectedCustomer?.id === value ? selectedCustomer : null);
 
   return (
     <div className="flex gap-2">
@@ -86,7 +90,7 @@ export function CustomerCombobox({
         </PopoverContent>
       </Popover>
 
-      <Button
+      {allowCreate && <Button
         type="button"
         variant="outline"
         size="icon"
@@ -94,7 +98,7 @@ export function CustomerCombobox({
         onClick={() => setCreating(true)}
       >
         <Plus />
-      </Button>
+      </Button>}
 
       <NewCustomerDialog
         open={creating}

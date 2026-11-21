@@ -272,7 +272,7 @@ export const tasksApi = {
     return request<TaskWithRelations>(`/tasks/${id}`);
   },
 
-  create(payload: Partial<Task>): Promise<TaskWithRelations> {
+  create(payload: Omit<Partial<Task>, "customer_id"> & {customer_id?: string; customer?: Partial<Customer>; save_customer?: boolean}): Promise<TaskWithRelations> {
     return request<TaskWithRelations>("/tasks", { method: "POST", body: payload });
   },
 
@@ -463,4 +463,8 @@ export const leadPhotosApi = {
 
 export function taskReceiptUrl(taskId: string, receiptId: string) {
   return `${API_URL}/tasks/${encodeURIComponent(taskId)}/receipts/${encodeURIComponent(receiptId)}/content`;
+}
+
+export function taskMediaUrl(taskId: string, mediaId: string) {
+  return `${API_URL}/tasks/${encodeURIComponent(taskId)}/media/${encodeURIComponent(mediaId)}/content`;
 }

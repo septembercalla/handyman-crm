@@ -128,8 +128,10 @@ def list_tasks(
     cust = aliased(Customer)
     hand = aliased(Handyman)
 
-    base = select(Task).join(cust, Task.customer_id == cust.id).outerjoin(
-        hand, Task.handyman_id == hand.id
+    base = (
+        select(Task)
+        .join(cust, Task.customer_id == cust.id)
+        .outerjoin(hand, Task.handyman_id == hand.id)
     )
     base = _apply_filters(
         base,
@@ -150,11 +152,16 @@ def list_tasks(
     if completed_this_week or five_star_this_week:
         _, _, start, end = operations.business_period(operations.utcnow())
         if completed_this_week:
-            base = base.where(Task.status == TaskStatus.done, Task.completed_at >= start,
-                              Task.completed_at < end)
+            base = base.where(
+                Task.status == TaskStatus.done, Task.completed_at >= start, Task.completed_at < end
+            )
         if five_star_this_week:
-            base = base.where(Task.review_status == "received", Task.review_rating == 5,
-                              Task.review_received_at >= start, Task.review_received_at < end)
+            base = base.where(
+                Task.review_status == "received",
+                Task.review_rating == 5,
+                Task.review_received_at >= start,
+                Task.review_received_at < end,
+            )
 
     count_stmt = select(func.count()).select_from(base.subquery())
     total = db.execute(count_stmt).scalar_one()
@@ -182,7 +189,7 @@ def list_tasks(
 
 @router.post("", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
 def create_task(payload: TaskCreate, db: DbSession, user: CurrentUser) -> Task:
-    if db.get(Customer, payload.customer_id) is None:
+    if payload.customer_id is not None and db.get(Customer, payload.customer_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
     if payload.handyman_id and db.get(Handyman, payload.handyman_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Handyman not found")
@@ -195,8 +202,22 @@ def create_task(payload: TaskCreate, db: DbSession, user: CurrentUser) -> Task:
         )
 
     data = payload.model_dump(
-        exclude={"task_number", "handyman_id", "handyman_payout_percent"}
+        exclude={
+            "task_number",
+            "handyman_id",
+            "handyman_payout_percent",
+            "customer",
+            "save_customer",
+        }
     )
+    if payload.customer is not None:
+        customer = Customer(**payload.customer.model_dump(), is_saved=payload.save_customer)
+        db.add(customer)
+        db.flush()
+        data["customer_id"] = customer.id
+        for field in ADDRESS_FIELDS:
+            if field not in payload.model_fields_set:
+                data[field] = getattr(customer, field)
     task = Task(**data, created_by=user.id)
     task.task_number = next_task_number(db, payload.task_number)
 
@@ -227,9 +248,7 @@ def get_task(task_id: uuid.UUID, db: DbSession, _: CurrentUser) -> Task:
 
 
 @router.patch("/{task_id}", response_model=TaskOut)
-def update_task(
-    task_id: uuid.UUID, payload: TaskUpdate, db: DbSession, user: CurrentUser
-) -> Task:
+def update_task(task_id: uuid.UUID, payload: TaskUpdate, db: DbSession, user: CurrentUser) -> Task:
     task = get_task_or_404(db, task_id)
     data = payload.model_dump(exclude_unset=True)
 
@@ -286,14 +305,16 @@ def delete_task(task_id: uuid.UUID, db: DbSession, _: CurrentUser) -> None:
 
         if db.scalar(select(TaskReceipt.id).where(TaskReceipt.task_id == task_id).limit(1)):
             raise HTTPException(409, "This job has receipt history and cannot be deleted")
+    if settings.JOB_MEDIA_ENABLED:
+        from app.models import TaskMedia
+        if db.scalar(select(TaskMedia.id).where(TaskMedia.task_id == task_id).limit(1)):
+            raise HTTPException(409, "This job has attachments and cannot be deleted")
     db.delete(task)
     db.commit()
 
 
 @router.post("/{task_id}/assign", response_model=TaskOut)
-def assign(
-    task_id: uuid.UUID, payload: AssignRequest, db: DbSession, user: CurrentUser
-) -> Task:
+def assign(task_id: uuid.UUID, payload: AssignRequest, db: DbSession, user: CurrentUser) -> Task:
     task = get_task_or_404(db, task_id)
     assign_task(
         db,
@@ -319,9 +340,7 @@ def change_status(
 
 
 @router.get("/{task_id}/history", response_model=list[TaskStatusHistoryOut])
-def task_history(
-    task_id: uuid.UUID, db: DbSession, _: CurrentUser
-) -> list[TaskStatusHistoryOut]:
+def task_history(task_id: uuid.UUID, db: DbSession, _: CurrentUser) -> list[TaskStatusHistoryOut]:
     get_task_or_404(db, task_id)
     rows = (
         db.execute(

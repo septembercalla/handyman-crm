@@ -35,10 +35,8 @@ def _get_or_404(db, customer_id: uuid.UUID) -> Customer:
 
 
 @router.get("", response_model=list[CustomerOut])
-def list_customers(
-    db: DbSession, _: CurrentUser, search: str | None = None
-) -> list[CustomerOut]:
-    stmt = select(Customer, _task_count_column())
+def list_customers(db: DbSession, _: CurrentUser, search: str | None = None) -> list[CustomerOut]:
+    stmt = select(Customer, _task_count_column()).where(Customer.is_saved.is_(True))
     if search:
         needle = f"%{search.lower()}%"
         stmt = stmt.where(
@@ -112,9 +110,13 @@ def delete_customer(
 def customer_tasks(customer_id: uuid.UUID, db: DbSession, _: CurrentUser) -> list[Task]:
     """Work history for the site — newest first."""
     _get_or_404(db, customer_id)
-    stmt = (
-        select(Task)
-        .where(Task.customer_id == customer_id)
-        .order_by(Task.created_at.desc())
-    )
+    stmt = select(Task).where(Task.customer_id == customer_id).order_by(Task.created_at.desc())
     return list(db.execute(stmt).unique().scalars().all())
+
+
+@router.post("/{customer_id}/save", response_model=CustomerOut)
+def save_customer(customer_id: uuid.UUID, db: DbSession, _: CurrentUser):
+    customer = _get_or_404(db, customer_id)
+    customer.is_saved = True
+    db.commit()
+    return customer

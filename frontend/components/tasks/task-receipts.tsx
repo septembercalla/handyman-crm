@@ -31,6 +31,7 @@ export function TaskReceipts({ taskId }: { taskId: string }) {
       request<ReceiptInfo>(`/tasks/${encodeURIComponent(taskId)}/receipts`),
     retry: false,
   });
+  if (report.error instanceof ApiError && [404,503].includes(report.error.status)) return null;
   return (
     <Card>
       <CardHeader>

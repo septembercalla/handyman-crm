@@ -15,11 +15,10 @@ import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
 from app.core.deps import DbSession
-from app.core.security import decode_token, hash_password, verify_password
+from app.core.security import decode_token, verify_password
 from app.models import (
     Customer,
     Handyman,
@@ -134,7 +133,8 @@ def capabilities():
     return {
         "version": 1,
         "features": ["tasks", "assignment", "status", "technician_accounts", "materials", "costs"]
-        + (["receipts"] if settings.MATERIAL_RECEIPTS_ENABLED else []),
+        + (["receipts"] if settings.MATERIAL_RECEIPTS_ENABLED else [])
+        + (["job_media"] if settings.JOB_MEDIA_ENABLED else []),
     }
 
 
@@ -368,7 +368,7 @@ def assign(task_id: uuid.UUID, payload: MobileAssignInput, principal: Principal,
 @router.post("/tasks", status_code=201)
 def create_task(payload: TaskCreate, principal: Principal, db: DbSession):
     user = office(principal)
-    customer = db.get(Customer, payload.customer_id)
+    customer = db.get(Customer, payload.customer_id) if payload.customer_id else None
     address_fields = {"street_address", "city", "state", "zip"}
     if customer and not (payload.model_fields_set & address_fields):
         payload = payload.model_copy(update={f: getattr(customer, f) for f in address_fields})
@@ -431,30 +431,7 @@ class TechnicianInput(BaseModel):
 @router.post("/technicians", status_code=201)
 def create_technician(payload: TechnicianInput, principal: Principal, db: DbSession):
     office(principal, admin=True)
-    if len(payload.password.encode()) > 72:
-        raise HTTPException(422, "Password exceeds bcrypt byte limit")
-    handyman = db.get(Handyman, payload.handyman_id)
-    if not handyman or handyman.status != HandymanStatus.active:
-        raise HTTPException(409, "Choose an active handyman")
-    if db.scalar(
-        select(User.id).where(
-            (func.lower(User.email) == payload.email.lower()) | (User.handyman_id == handyman.id)
-        )
-    ):
-        raise HTTPException(409, "Email or handyman already has an account")
-    user = User(
-        email=payload.email.lower(),
-        full_name=handyman.full_name,
-        password_hash=hash_password(payload.password),
-        role=UserRole.technician,
-        handyman_id=handyman.id,
-        is_active=True,
-        must_change_password=False,
-    )
-    db.add(user)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(409, "Account already exists") from None
+    from app.services.technicians import provision_technician
+
+    user = provision_technician(db, payload.handyman_id, str(payload.email), payload.password)
     return user_out(user, db)

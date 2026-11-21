@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { StatusBadge } from "@/components/common/status-badge";
 import { PriorityBadge } from "@/components/common/priority-badge";
 import { HandymanDeleteDialog } from "@/components/handymen/handyman-delete-dialog";
+import { TechnicianAccount } from "@/components/handymen/technician-account";
 import { HandymanDialog } from "@/components/handymen/handyman-dialog";
 import { HandymanDocuments } from "@/components/handymen/handyman-documents";
 import { MapView } from "@/components/map/map-view";
@@ -171,7 +172,8 @@ export default function HandymanPage({
             <p className="text-[12px] text-ink-muted">{longDate(date)}</p>
           </CardHeader>
 
-          <Tabs defaultValue="stops">
+          <div className="px-4 pb-4"><TechnicianAccount handymanId={id} email={handyman.email} isAdmin={currentUser?.role === "admin"} /></div>
+      <Tabs defaultValue="stops">
             <TabsList>
               <TabsTrigger value="stops" count={points.length}>
                 Stops

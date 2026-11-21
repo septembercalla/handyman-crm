@@ -5,7 +5,7 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.enums import MaterialsPaidBy, TaskCategory, TaskPriority, TaskStatus
-from app.schemas.customer import CustomerOut
+from app.schemas.customer import CustomerCreate, CustomerOut
 from app.schemas.handyman import HandymanOut
 from app.schemas.review import ReviewFields
 from app.services.financials import (
@@ -32,12 +32,8 @@ class TaskBase(BaseModel):
     time_window_end: time | None = None
     estimated_duration_min: int | None = Field(default=None, ge=0)
 
-    labor_price: Decimal = Field(
-        default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2
-    )
-    materials_cost: Decimal = Field(
-        default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2
-    )
+    labor_price: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2)
+    materials_cost: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2)
     materials_paid_by: MaterialsPaidBy = MaterialsPaidBy.company
 
     internal_notes: str = ""
@@ -46,7 +42,16 @@ class TaskBase(BaseModel):
 class TaskCreate(TaskBase):
     #: leave empty and the backend assigns the next T-#### (SPEC §3)
     task_number: str | None = None
-    customer_id: uuid.UUID
+    customer_id: uuid.UUID | None = None
+    customer: CustomerCreate | None = None
+    save_customer: bool = False
+
+    @model_validator(mode="after")
+    def customer_source(self):
+        if (self.customer_id is None) == (self.customer is None):
+            raise ValueError("Provide an existing customer or inline customer details")
+        return self
+
     handyman_id: uuid.UUID | None = None
     handyman_payout_percent: Decimal | None = Field(
         default=None, ge=0, le=100, max_digits=5, decimal_places=2
@@ -73,12 +78,8 @@ class TaskUpdate(BaseModel):
     time_window_end: time | None = None
     estimated_duration_min: int | None = Field(default=None, ge=0)
 
-    labor_price: Decimal = Field(
-        default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2
-    )
-    materials_cost: Decimal = Field(
-        default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2
-    )
+    labor_price: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2)
+    materials_cost: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2)
     materials_paid_by: MaterialsPaidBy = MaterialsPaidBy.company
     handyman_payout_percent: Decimal | None = Field(
         default=None, ge=0, le=100, max_digits=5, decimal_places=2
