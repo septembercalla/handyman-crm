@@ -42,7 +42,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] max-w-[calc(100vw-1rem)] min-w-[8rem] overflow-hidden rounded-[6px] border border-line bg-surface shadow-[0_4px_16px_rgba(27,39,51,0.10)]",
+        "relative ux-menu-motion z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] max-w-[calc(100vw-1rem)] min-w-[8rem] overflow-hidden rounded-[6px] border border-line bg-surface shadow-[0_4px_16px_rgba(27,39,51,0.10)]",
 
         position === "popper" && "translate-y-1",
         className,

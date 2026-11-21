@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { STATUS_LABEL, STATUS_TRANSITIONS } from "@/lib/constants";
@@ -20,18 +21,28 @@ export function StatusActions({ task }: { task: TaskWithRelations }) {
           key={s}
           size="sm"
           variant={
-            s === "cancelled" ? "dangerOutline" : s === "done" ? "default" : "outline"
+            s === "cancelled"
+              ? "dangerOutline"
+              : s === "done"
+                ? "default"
+                : "outline"
           }
           disabled={setStatus.isPending}
+          aria-busy={setStatus.isPending && setStatus.variables?.status === s}
           onClick={async () => {
             try {
               await setStatus.mutateAsync({ id: task.id, status: s });
               toast.success(`Status: ${STATUS_LABEL[s]}`);
             } catch (e) {
-              toast.error(e instanceof Error ? e.message : "Something went wrong");
+              toast.error(
+                e instanceof Error ? e.message : "Something went wrong",
+              );
             }
           }}
         >
+          {setStatus.isPending && setStatus.variables?.status === s && (
+            <Loader2 className="animate-spin motion-reduce:animate-none" />
+          )}
           {s === "in_progress"
             ? "Start"
             : s === "done"

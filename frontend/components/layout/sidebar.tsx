@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarDays,
@@ -12,11 +12,22 @@ import {
   UserCog,
   Wrench,
   NotebookTabs,
+  Loader2,
 } from "lucide-react";
 import { useCurrentUser } from "@/lib/api/hooks";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "@/components/users/account-menu";
+
+function PendingNavigation() {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <Loader2
+      aria-label="Opening page"
+      className="ml-auto size-4 animate-spin motion-reduce:animate-none"
+    />
+  ) : null;
+}
 
 const work = [
   { href: "/", label: "Overview", icon: House },
@@ -95,6 +106,7 @@ export function Sidebar() {
                   >
                     <Icon className="size-[18px] shrink-0" strokeWidth={1.7} />
                     <span className="nav-label">{item.label}</span>
+                    <PendingNavigation />
                   </Link>
                 );
               })}

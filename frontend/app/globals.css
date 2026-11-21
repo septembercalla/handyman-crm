@@ -396,3 +396,23 @@ body:has(.leads-workspace) .workspace-nav a[aria-current="page"] {
   background: #f0f2f4;
   color: #414b58;
 }
+
+/* Opacity-only motion preserves dialog positioning and available viewport size. */
+@keyframes ux-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ux-dialog-motion[data-state="open"],
+.ux-menu-motion[data-state="open"] {
+  animation: ux-appear 140ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ux-dialog-motion,
+  .ux-menu-motion {
+    animation: none !important;
+  }
+}

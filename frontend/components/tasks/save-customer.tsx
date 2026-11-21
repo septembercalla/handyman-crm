@@ -12,7 +12,13 @@ export function SaveCustomer({ customer }: { customer: Customer | null }) {
   return (
     <div className="rounded-md border border-line bg-surface p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>One-off customer � {customer.full_name}</span>
+        <span>
+          One-off customer{" "}
+          <span aria-hidden="true" className="mx-1 text-ink-muted">
+            &middot;
+          </span>{" "}
+          {customer.full_name}
+        </span>
         <Button
           type="button"
           variant="outline"
@@ -25,9 +31,11 @@ export function SaveCustomer({ customer }: { customer: Customer | null }) {
               await request(`/customers/${customer.id}/save`, {
                 method: "POST",
               });
-              await cache.invalidateQueries({ queryKey: ["tasks"] });
-              await cache.invalidateQueries({ queryKey: ["task"] });
-              await cache.invalidateQueries({ queryKey: ["customers"] });
+              await Promise.all([
+                cache.invalidateQueries({ queryKey: ["tasks"] }),
+                cache.invalidateQueries({ queryKey: ["task"] }),
+                cache.invalidateQueries({ queryKey: ["customers"] }),
+              ]);
             } catch (e) {
               setError(
                 e instanceof Error ? e.message : "Could not save customer",
@@ -37,7 +45,7 @@ export function SaveCustomer({ customer }: { customer: Customer | null }) {
             }
           }}
         >
-          + Save customer
+          {busy ? "Saving…" : "+ Save customer"}
         </Button>
       </div>
       {error && (
