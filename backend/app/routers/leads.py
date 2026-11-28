@@ -4,7 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 
 from app.core.deps import CurrentUser, DbSession
 from app.models import Customer, Task, TaskStatus, User, UserRole
@@ -343,7 +343,16 @@ def book(lead_id: uuid.UUID, payload: BookLeadInput, db: DbSession, user: Curren
         f"Converted to Task {task.task_number}; "
         f"Customer {customer.full_name}; Source {lead.source}",
     )
-    db.commit()
+    from app.services.lead_media import cleanup_copies, copy_lead_media
+
+    storage, keys = None, []
+    try:
+        storage, keys = copy_lead_media(db, lead, task, user)
+        db.commit()
+    except Exception:
+        db.rollback()
+        cleanup_copies(storage, keys)
+        raise
     db.refresh(lead)
     return output(lead)
 
@@ -434,3 +443,41 @@ def assign(lead_id: uuid.UUID, payload: AssignmentInput, db: DbSession, user: Cu
         db.commit()
         db.refresh(lead)
     return output(lead)
+
+
+@router.delete("/{lead_id}", status_code=204)
+def delete_lead(lead_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    from app.models import LeadAttachment
+    from app.services.storage import StorageError, get_private_storage
+
+    lead = get_lead(db, lead_id, lock=True)
+    photos = db.scalars(select(LeadAttachment).where(LeadAttachment.lead_id == lead_id)).all()
+    if photos and lead.converted_task_id:
+        from app.services.lead_media import cleanup_copies, copy_lead_media
+
+        task = db.get(Task, lead.converted_task_id)
+        storage, keys = None, []
+        try:
+            storage, keys = copy_lead_media(db, lead, task, user)
+            db.commit()
+        except Exception:
+            db.rollback()
+            cleanup_copies(storage, keys)
+            raise
+    if photos:
+        try:
+            storage = get_private_storage()
+            for photo in photos:
+                try:
+                    storage.delete(photo.storage_key)
+                except FileNotFoundError:
+                    pass
+        except (OSError, RuntimeError, StorageError) as exc:
+            raise HTTPException(
+                503, "Could not remove lead photos. Lead retained; please retry."
+            ) from exc
+    # A booked job and its independent photo copies remain intact.
+    db.execute(delete(LeadAttachment).where(LeadAttachment.lead_id == lead_id))
+    db.execute(delete(LeadActivity).where(LeadActivity.lead_id == lead_id))
+    db.delete(lead)
+    db.commit()

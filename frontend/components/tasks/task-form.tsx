@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -169,6 +169,7 @@ export type TaskFormValues = z.infer<typeof schema>;
 
 export function TaskForm({ task }: { task?: TaskWithRelations }) {
   const router = useRouter();
+  const initializedTask = useRef<string | null>(null);
   const [pendingMedia, setPendingMedia] = useState<File[]>([]);
   const create = useCreateTask();
   const update = useUpdateTask();
@@ -216,7 +217,8 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
   });
 
   useEffect(() => {
-    if (!task) return;
+    if (!task || initializedTask.current === task.id) return;
+    initializedTask.current = task.id;
     reset({
       task_number: task.task_number,
       title: task.title,
@@ -396,7 +398,10 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
     }
 
     const error = formErrors[fieldName];
-    const label = FIELD_LABELS[fieldName] ?? "Required field";
+    const label =
+      fieldName === "materials_paid_by"
+        ? "Materials paid by"
+        : (FIELD_LABELS[fieldName] ?? "Required field");
     const message =
       fieldName === "priority"
         ? "select a priority"
@@ -739,6 +744,7 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                 <Select
                   value={values.handyman_id || UNASSIGNED}
                   onValueChange={(value) => {
+                    if (!value || value === values.handyman_id) return;
                     setValue("handyman_id", value, { shouldDirty: true });
                     if (isAdmin) {
                       const selectedHandyman = assignmentHandymen.find(
@@ -859,11 +865,13 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
             <Field label="Materials paid by">
               <Select
                 value={values.materials_paid_by}
-                onValueChange={(value) =>
+                onValueChange={(value) => {
+                  if (!["company", "handyman", "customer"].includes(value))
+                    return;
                   setValue("materials_paid_by", value as MaterialsPaidBy, {
                     shouldDirty: true,
-                  })
-                }
+                  });
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />

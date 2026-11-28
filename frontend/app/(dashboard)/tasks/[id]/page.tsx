@@ -91,11 +91,15 @@ export default function TaskDetailPage({
               size="iconSm"
               title="Delete task"
               onClick={async () => {
-                // leave the record first: an open detail query would otherwise
-                // refetch the row we are about to delete and land on a 404
-                router.push("/tasks");
+                if (
+                  !window.confirm(
+                    "Permanently delete this job and its attached files? This cannot be undone.",
+                  )
+                )
+                  return;
                 try {
                   await remove.mutateAsync(task.id);
+                  router.push("/tasks");
                   toast.success("Task deleted");
                 } catch (e) {
                   toast.error(

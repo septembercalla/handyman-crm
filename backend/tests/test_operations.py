@@ -229,7 +229,8 @@ def test_activity_survives_task_and_customer_deletion(dispatcher, db):
     saved = dispatcher.get(base).json()
     assert saved["stage"] == "booked" and saved["source"] == "thumbtack"
     assert saved["converted_task_id"] is None and saved["converted_customer_id"] is None
-    assert dispatcher.delete(base).status_code == 405
+    assert dispatcher.delete(base).status_code == 204
+    assert dispatcher.get(base).status_code == 404
     assert (
         dispatcher.patch(f"{base}/activities/{before[0]['id']}", json={"note": "erase"}).status_code
         == 404

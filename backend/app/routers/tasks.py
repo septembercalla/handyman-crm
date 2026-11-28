@@ -300,15 +300,41 @@ def update_task(task_id: uuid.UUID, payload: TaskUpdate, db: DbSession, user: Cu
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: uuid.UUID, db: DbSession, _: CurrentUser) -> None:
     task = get_task_or_404(db, task_id)
-    if settings.MATERIAL_RECEIPTS_ENABLED:
-        from app.models import TaskReceipt
+    from app.models import TaskMedia, TaskReceipt
+    from app.services.storage import StorageError, get_private_storage
 
-        if db.scalar(select(TaskReceipt.id).where(TaskReceipt.task_id == task_id).limit(1)):
-            raise HTTPException(409, "This job has receipt history and cannot be deleted")
-    if settings.JOB_MEDIA_ENABLED:
-        from app.models import TaskMedia
-        if db.scalar(select(TaskMedia.id).where(TaskMedia.task_id == task_id).limit(1)):
-            raise HTTPException(409, "This job has attachments and cannot be deleted")
+    media = (
+        db.scalars(select(TaskMedia).where(TaskMedia.task_id == task_id)).all()
+        if settings.JOB_MEDIA_ENABLED
+        else []
+    )
+    receipts = (
+        db.scalars(select(TaskReceipt).where(TaskReceipt.task_id == task_id)).all()
+        if settings.MATERIAL_RECEIPTS_ENABLED
+        else []
+    )
+    if receipts:
+        raise HTTPException(
+            409,
+            "This job has materials receipt history. "
+            "Keep its financial records; cancel the job instead.",
+        )
+    keys = [row.storage_key for row in [*media, *receipts] if row.storage_key]
+    if keys:
+        try:
+            storage = get_private_storage()
+            for key in keys:
+                try:
+                    storage.delete(key)
+                except FileNotFoundError:
+                    pass
+        except (OSError, RuntimeError, StorageError) as exc:
+            raise HTTPException(
+                503, "Could not remove attached files. Job retained; please retry."
+            ) from exc
+    for row in [*media, *receipts]:
+        db.delete(row)
+    db.flush()
     db.delete(task)
     db.commit()
 

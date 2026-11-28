@@ -55,6 +55,11 @@ def photos(client, db, users, monkeypatch):
     db.connection().exec_driver_sql("PRAGMA foreign_keys=ON")
     Base.metadata.create_all(db.get_bind())
     storage = FakeStorage()
+    from app.config import settings
+    from app.services import lead_media
+
+    monkeypatch.setattr(settings, "JOB_MEDIA_ENABLED", True)
+    monkeypatch.setattr(lead_media, "get_private_storage", lambda: storage)
     monkeypatch.setattr(routes, "get_private_storage", lambda: storage)
     monkeypatch.setattr(operations, "utcnow", lambda: NOW)
     monkeypatch.setattr("app.routers.leads.refresh_coordinates", lambda task: None)
@@ -265,7 +270,7 @@ def test_permissions_and_booking_preserves_photos(photos, users, role, password)
     }
     assert client.get(f"{path}/{photo['id']}/view").content == JPG
     assert client.get(f"{path}/{photo['id']}/download").content == JPG
-    assert len(storage.objects) == 1
+    assert len(storage.objects) == 2
     assert client.delete(f"{path}/{photo['id']}").status_code == 204
 
 

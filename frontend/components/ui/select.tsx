@@ -5,7 +5,21 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const Select = SelectPrimitive.Root;
+function Select({
+  onValueChange,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return (
+    <SelectPrimitive.Root
+      {...props}
+      onValueChange={(value) => {
+        // Radix's hidden native select can emit an empty event during form hydration.
+        // Empty is not a legal SelectItem value; explicit Clear/Unassigned uses a sentinel.
+        if (value !== "") onValueChange?.(value);
+      }}
+    />
+  );
+}
 const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = React.forwardRef<

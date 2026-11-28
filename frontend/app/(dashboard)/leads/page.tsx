@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DeleteLead } from "@/components/leads/delete-lead";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -581,12 +582,15 @@ function LeadsInner() {
                         </span>
                       </td>
                       <td className="sticky right-0 bg-white">
-                        <RowActions
-                          lead={lead}
-                          onAction={(selected, action) =>
-                            setDialog({ lead: selected, action })
-                          }
-                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <RowActions
+                            lead={lead}
+                            onAction={(selected, action) =>
+                              setDialog({ lead: selected, action })
+                            }
+                          />
+                          <DeleteLead lead={lead} />
+                        </div>
                       </td>
                     </tr>
                   );
