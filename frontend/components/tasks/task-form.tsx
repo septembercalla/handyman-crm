@@ -167,6 +167,40 @@ const schema = z
 
 export type TaskFormValues = z.infer<typeof schema>;
 
+function taskValues(task: TaskWithRelations): TaskFormValues {
+  return {
+    task_number: task.task_number,
+    title: task.title,
+    category: task.category,
+    priority: TASK_PRIORITIES.includes(task.priority)
+      ? task.priority
+      : "normal",
+    description: task.description,
+    customer_id: task.customer_id,
+    customer_mode: "existing",
+    customer_name: task.customer?.full_name ?? "",
+    customer_phone: task.customer?.phone ?? "",
+    customer_email: task.customer?.email ?? "",
+    save_customer: false,
+    street_address: task.street_address,
+    city: task.city,
+    state: task.state,
+    zip: task.zip,
+    scheduled_date: task.scheduled_date ?? "",
+    time_window_start: task.time_window_start ?? "",
+    time_window_end: task.time_window_end ?? "",
+    estimated_duration_min: task.estimated_duration_min
+      ? String(task.estimated_duration_min)
+      : "",
+    handyman_id: task.handyman_id ?? UNASSIGNED,
+    labor_price: task.labor_price ?? "0.00",
+    materials_cost: task.materials_cost ?? "0.00",
+    materials_paid_by: task.materials_paid_by ?? "company",
+    handyman_payout_percent: task.handyman_payout_percent ?? "",
+    internal_notes: task.internal_notes,
+  };
+}
+
 export function TaskForm({ task }: { task?: TaskWithRelations }) {
   const router = useRouter();
   const initializedTask = useRef<string | null>(null);
@@ -219,37 +253,7 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
   useEffect(() => {
     if (!task || initializedTask.current === task.id) return;
     initializedTask.current = task.id;
-    reset({
-      task_number: task.task_number,
-      title: task.title,
-      category: task.category,
-      priority: TASK_PRIORITIES.includes(task.priority)
-        ? task.priority
-        : "normal",
-      description: task.description,
-      customer_id: task.customer_id,
-      customer_mode: "existing",
-      customer_name: task.customer?.full_name ?? "",
-      customer_phone: task.customer?.phone ?? "",
-      customer_email: task.customer?.email ?? "",
-      save_customer: false,
-      street_address: task.street_address,
-      city: task.city,
-      state: task.state,
-      zip: task.zip,
-      scheduled_date: task.scheduled_date ?? "",
-      time_window_start: task.time_window_start ?? "",
-      time_window_end: task.time_window_end ?? "",
-      estimated_duration_min: task.estimated_duration_min
-        ? String(task.estimated_duration_min)
-        : "",
-      handyman_id: task.handyman_id ?? UNASSIGNED,
-      labor_price: task.labor_price ?? "0.00",
-      materials_cost: task.materials_cost ?? "0.00",
-      materials_paid_by: task.materials_paid_by ?? "company",
-      handyman_payout_percent: task.handyman_payout_percent ?? "",
-      internal_notes: task.internal_notes,
-    });
+    reset(taskValues(task));
   }, [task, reset]);
 
   const values = watch();
@@ -358,10 +362,19 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
 
     try {
       if (task) {
-        await update.mutateAsync({
+        const changed = Object.fromEntries(
+          Object.entries({
+            ...payload,
+            customer_id: values.customer_id,
+          }).filter(
+            ([key]) => getFieldState(key as keyof TaskFormValues).isDirty,
+          ),
+        );
+        const saved = await update.mutateAsync({
           id: task.id,
-          payload: { ...payload, customer_id: values.customer_id },
+          payload: changed,
         });
+        reset(taskValues(saved));
         toast.success("Task saved");
         if (!keepEditing) router.push(`/tasks/${task.id}`);
       } else {
@@ -465,11 +478,12 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                 value={values.category}
                 onValueChange={(v) => {
                   const category = v as TaskFormValues["category"];
-                  setValue("category", category);
+                  setValue("category", category, { shouldDirty: true });
                   if (!getFieldState("estimated_duration_min").isDirty) {
                     setValue(
                       "estimated_duration_min",
                       String(DEFAULT_DURATION[category]),
+                      { shouldDirty: true },
                     );
                   }
                 }}
@@ -629,13 +643,16 @@ export function TaskForm({ task }: { task?: TaskWithRelations }) {
                       value={values.customer_id || null}
                       onChange={(c) => {
                         setValue("customer_id", c?.id ?? "", {
+                          shouldDirty: true,
                           shouldValidate: true,
                         });
                         if (c) {
-                          setValue("street_address", c.street_address);
-                          setValue("city", c.city);
-                          setValue("state", c.state);
-                          setValue("zip", c.zip);
+                          setValue("street_address", c.street_address, {
+                            shouldDirty: true,
+                          });
+                          setValue("city", c.city, { shouldDirty: true });
+                          setValue("state", c.state, { shouldDirty: true });
+                          setValue("zip", c.zip, { shouldDirty: true });
                         }
                       }}
                     />
